@@ -51,6 +51,7 @@ Everything a reload needs is in `sessionStorage` of that tab, never in the singl
 
 ### Tests
 
+- On GitHub: `.github/workflows/checks.yml` runs on every pull request and push to main. It runs `node tests/run-all.js` (with the relay's runtime installed, so `versus/ws` runs too), a wrangler dry-run build of the relay, and the two-player smoke test in Chromium, Firefox and WebKit over the same-browser link. A check that WARNs does not fail it. The PeerJS-broker tests and the long e2e specs are not run there.
 - Rules, link and match in node: `node tests/versus/sim.test.js`, `node tests/versus/net.test.js`, `node tests/versus/match.test.js`. `node tests/run-all.js` runs these with everything else.
 - Real browsers, two players: `tests/versus/e2e` (Playwright). `cd tests/versus/e2e`, `npm install`, `npx playwright install chromium firefox webkit` once, then `npx playwright test`. It uses `http://localhost:8737` if the game is served there and serves the repo itself otherwise. See `tests/versus/e2e/README.md`.
 - Link test by hand: serve the repo and open `tests/versus/manual/net-test.html` twice (it used to be `versus/net-test.html`). Add `?vsnet=local` for two tabs of one browser.

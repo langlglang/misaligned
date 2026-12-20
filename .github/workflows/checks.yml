@@ -1,0 +1,80 @@
+name: Checks
+
+# Runs on every pull request and on every push to main.
+# The site itself is served by GitHub Pages and the relay by Cloudflare: nothing here deploys anything.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  game:
+    name: Game rules, data and relay (node)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      # wrangler is what versus/ws runs the relay in; without it that check would be skipped
+      - name: Install the relay's test runtime
+        run: npm ci
+        working-directory: server
+
+      # every node check in the repo: AI mode, Oversight, Versus, saves, data, syntax (see tests/run-all.js --list)
+      - name: Run all node checks
+        run: node tests/run-all.js --verbose
+
+      - name: Relay builds (wrangler dry run, nothing is deployed)
+        run: npx wrangler deploy --dry-run --outdir=dist
+        working-directory: server
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+
+  browsers:
+    name: Versus in real browsers (${{ matrix.engine }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    defaults:
+      run:
+        working-directory: tests/versus/e2e
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tests/versus/e2e/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+
+      # Two players in one browser over the same-browser link: create, join, play, an AI buy reaches the lab, leave.
+      # The PeerJS-broker variants need the public internet and a shared, rate-limited broker, so they stay local-only.
+      - name: Smoke test, two players
+        run: npx playwright test specs/smoke.spec.js -g "local transport"
+        env:
+          VS_ENGINES: ${{ matrix.engine }}
+
+      - name: Keep screenshots of a failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-${{ matrix.engine }}
+          path: tests/versus/e2e/out/
+          retention-days: 7
