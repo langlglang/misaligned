@@ -126,7 +126,7 @@ function playGame(env, opt) {
     if (G.over) break;
     // rings: same effects as index.html:879 (tap) and :932 (audit expiry)
     let b; while ((b = core.takeB())) { if (b.kind === 'cp') { if (rnd() < policy.tapCp) { G.cp += b.v; st.taps++; if (!(b.v >= 1 && Number.isInteger(b.v))) viol('bad ring value ' + b.v); } }
-      else if (rnd() < policy.tapAudit) { G.O = Math.max(0, G.O - 1.5); G.S = Math.max(0, G.S - 2); } else G.O = Math.min(100, G.O + 1.5); }
+      else if (rnd() < policy.tapAudit) { G.O = Math.max(0, G.O - core.K.aO); G.S = Math.max(0, G.S - core.K.aS); } else G.O = Math.min(100, G.O + core.K.aM); }
     if (policy.hold) policy.hold(api);
     policy.buy(api);
     check('actions');

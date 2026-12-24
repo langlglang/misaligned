@@ -460,7 +460,7 @@ async function main() {
   g3.n.b.raw({ type: 'cmd', data: { id: 9e15, t: 'buy', a: { id: cheap() } } }); await adv(250);
   ok(resFor(g3.n.a, 9e15).length === 2 && g3.a.stats.dup === dupC, 'a junk id is not remembered as seen either');
   // out of order inside the window: each id is taken once
-  await adv(1100); const logN = G().def.log.length;
+  await adv(1100); let logN = G().def.log.length;
   g3.n.b.raw({ type: 'cmd', data: { id: 9, t: 'buy', a: { id: 'no_such_upgrade' } } }); g3.n.b.raw({ type: 'cmd', data: { id: 5, t: 'buy', a: { id: 'no_such_upgrade' } } }); await adv(250);
   ok(resFor(g3.n.a, 9).length === 1 && resFor(g3.n.a, 5).length === 1 && g3.a.stats.dup === dupC, 'an id below the highest one, never seen, is still taken');
   g3.n.b.raw({ type: 'cmd', data: { id: 5, t: 'buy', a: { id: cheap() } } }); g3.n.b.raw({ type: 'cmd', data: { id: 9, t: 'buy', a: { id: cheap() } } }); await adv(250);
@@ -473,7 +473,8 @@ async function main() {
   eq(resFor(g3.n.a, 10 + K.cmdAhead - K.cmdBack).length, 1, 'the edge of the window is still inside');
   // many commands: the set of seen ids stays bounded and still catches repeats inside the window
   for (let k = 0; k < 20; k++) { for (let i = 0; i < 25; i++) g3.n.b.raw({ type: 'cmd', data: { id: 2000 + k * 25 + i, t: 'buy', a: { id: 'no_such_upgrade' } } }); await adv(1250); }
-  dupC = g3.a.stats.dup; for (let i = 0; i < 20; i++) g3.n.b.raw({ type: 'cmd', data: { id: 2499 - i * 6, t: 'buy', a: { id: cheap() } } }); await adv(250);
+  dupC = g3.a.stats.dup; logN = G().def.log.length;   // counted here: the AI may have trained something itself in the long gap above
+  for (let i = 0; i < 20; i++) g3.n.b.raw({ type: 'cmd', data: { id: 2499 - i * 6, t: 'buy', a: { id: cheap() } } }); await adv(250);
   ok(g3.a.stats.dup === dupC + 20 && G().def.log.length === logN, '500 commands later, repeats of the last 128 ids are all caught', g3.a.stats.dup - dupC);
   eq(g3.a.stats.err.length + g3.b.stats.err.length, 0, 'nothing threw'); g3.a.leave(); g3.b.destroy();
 

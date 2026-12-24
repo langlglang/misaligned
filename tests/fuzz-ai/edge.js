@@ -18,7 +18,7 @@ const pickC = i => click({ closest: s => s === '[data-c]' ? { dataset: { c: Stri
   say(noIcon.length || noSt.length || noTxt.length ? 'FAIL' : 'ok  ', 'E1 icons/status/text present. missing icon:[' + noIcon + '] status:[' + noSt + '] text:[' + noTxt + ']  (no https source url: ' + (noUrl.join(',') || 'none') + ')');
   const evq = HT.EV.flatMap(e => e.ch.filter(c => c.q && !UI[c.q]).map(c => e.id + ':' + c.q)); say(evq.length ? 'FAIL' : 'ok  ', 'E1 event requirements exist ' + evq);
   const free = HT.EV.filter(e => !e.ch.some(c => !c.q && !c.c)).map(e => e.id); say(free.length ? 'FAIL' : 'ok  ', 'E1 every event has a choice with no requirement and no cost ' + free);
-  const fm = HT.EV[0].ch.map(c => /m:'(\w+)'/.exec(c.go.toString())[1]); const miss = Object.keys(core.FIN).filter(m => !fm.includes(m)), extra = fm.filter(m => !core.FIN[m]);
+  const fm = HT.EV[0].ch.map(c => (/m:'(\w+)'/.exec(c.go.toString()) || [])[1]).filter(Boolean); const miss = Object.keys(core.FIN).filter(m => !fm.includes(m)), extra = fm.filter(m => !core.FIN[m]);
   say(miss.length || extra.length ? 'FAIL' : 'ok  ', 'E1 extinction methods: ' + fm.length + ' choices, FIN has ' + Object.keys(core.FIN).length + ' missing[' + miss + '] unknown[' + extra + ']');
   for (const m in core.FIN) if (core.FIN[m].h.length !== 3) say('FAIL', 'FIN ' + m + ' needs 3 headlines');
   // tag text vs real effect

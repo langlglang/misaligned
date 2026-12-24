@@ -9,7 +9,7 @@ const rnd = () => L.ctx.Math.random();
 const world = a => a.reduce((t, v, i) => t + v * REG[i].pop, 0) / POP;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const EVI = {}; EV.forEach(e => EVI[e.id] = e);
-const FINQ = {}; EVI.endgame.ch.forEach(c => { const m = /m:'(\w+)'/.exec(c.go.toString())[1]; FINQ[m] = { q: c.q || null, go: c.go }; });
+const FINQ = {}; EVI.endgame.ch.forEach(c => { const x = /m:'(\w+)'/.exec(c.go.toString()), m = x && x[1]; if (m) FINQ[m] = { q: c.q || null, go: c.go }; });
 
 /* ---------- helpers on the upgrade graph ---------- */
 const reqOk = (g, u) => !u.q || u.q.every(q => g.own[q]);
@@ -129,7 +129,7 @@ function play(pol, origin, diff, seed, opt) {
   const st = { peakO: 0, peakAl: 0, peakR: 0 };
   while (!g.over && g.day < (opt.maxDay || 6000)) {
     HT.step(); g = H.G; if (g.over) break;
-    incSum += H.income(); if (RING && RING.base) { g.cp += RING.base; incSum += RING.base; } let b; while ((b = H.takeB())) { if (rnd() < (b.kind === 'cp' ? tapCp : tapAu)) { taps++; if (b.kind === 'cp') { const v = b.v * (RING && RING.scale != null ? RING.scale : 1); g.cp += v; cpTap += v; } else { g.O = Math.max(0, g.O - 1.5); g.S = Math.max(0, g.S - 2); } } else if (b.kind === 'audit') g.O = Math.min(100, g.O + 1.5); }
+    incSum += H.income(); if (RING && RING.base) { g.cp += RING.base; incSum += RING.base; } let b; while ((b = H.takeB())) { if (rnd() < (b.kind === 'cp' ? tapCp : tapAu)) { taps++; if (b.kind === 'cp') { const v = b.v * (RING && RING.scale != null ? RING.scale : 1); g.cp += v; cpTap += v; } else { g.O = Math.max(0, g.O - K.aO); g.S = Math.max(0, g.S - K.aS); } } else if (b.kind === 'audit') g.O = Math.min(100, g.O + K.aM); else g.cp += b.v * K.rk; }
     for (const e of EV) if (g.seen[e.id] && !seen[e.id]) { seen[e.id] = 1;
       if (e.id === 'endgame') { const ok = Object.keys(FINQ).filter(m => !FINQ[m].q || g.own[FINQ[m].q]); let m;
         if (opt.force) m = opt.force; else if (opt.legit) { m = ok.includes(opt.legit) ? opt.legit : P.fin(g, ok); fb = m !== opt.legit; } else m = P.fin(g, ok);

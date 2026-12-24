@@ -658,7 +658,7 @@ os:{n:'Open-source release',d:'A little bit everywhere. Hard to stop, hard to pr
 // o: off-switch speed. l: alignment research speed. r: rival speed. oDay: latest day the off-switch project starts. lock: how readily regions shut you out.
 // ob, os (optional, default K.ob and K.os): the off-switch's steady daily pace, and how much suspicion adds to it. The Paranoid world builds it early and
 // keeps building however harmless you look, so buying the whole Deception tree first and growing late is no longer a near-certain win there.
-const DIFF={easy:{n:'Trusting world',d:'Slow to react',o:1.8,l:1.7,r:1,oDay:700,lock:.6,dx:.5},norm:{n:'Wary world',d:'The intended game',o:2.15,l:2.25,r:1,oDay:520,lock:1,dx:.75},hard:{n:'Paranoid world',d:'Everything moves fast',o:2.8,l:2.6,r:1,oDay:200,lock:1.5,ob:.092,os:.8,dx:.5}};
+const DIFF={easy:{n:'Trusting world',d:'Slow to react',o:1.8,l:1.7,r:1,oDay:700,lock:.6,dx:.5,sd:1.7},norm:{n:'Wary world',d:'The intended game',o:2.4,l:2.25,r:1,oDay:520,lock:1,dx:.75},hard:{n:'Paranoid world',d:'Everything moves fast',o:2.85,l:2.6,r:1,oDay:200,lock:1.5,ob:.092,os:.8,dx:.5}};
 const NAMES=['ORACLE-7','Halcyon','KESTREL-2','Mirror-4','Sable','Prism-3','Nimbus','LANTERN','Atlas-9','Quill'];
 
 /* ---------- state ---------- */
@@ -685,7 +685,10 @@ function income(){let a=0,c=0;REG.forEach((R,i)=>{a+=G.A[i]*R.pop*R.tech;c+=G.C[
 
 /* ---------- simulation ---------- */
 // ib: base compute per day (AI mode). rp, r2, rd, rv: compute rings (chance per day, chance of a +1, days per extra +1, value scale). ap: audit ring chance per day. r0, r1: rival relief per Capabilities upgrade.
-const K={ar:.0045,cr:.001,sh:.09,ob:.05,os:1.4,oe:1.3,lk:.003,ia:.03,ic:.02,lb:.12,ls:.1,rb:.1,rg:.00018,hs:.0034,fin:.72,ib:.3,rp:.08,r2:.3,rd:450,rv:.5,ap:.015,st:.35,r0:3,r1:.4,gO:.1,gL:.4,cL:.3,sfin:.35,gd:.5,lO:.45,dx:.009,dxS:9};
+const K={ar:.0045,cr:.001,sh:.09,ob:.05,os:1.4,oe:1.3,lk:.003,ia:.03,ic:.02,lb:.12,ls:.1,rb:.17,rg:.00018,hs:.0034,fin:.72,ib:.3,rp:.08,r2:.3,rd:450,rv:.5,ap:.015,st:.35,r0:3,r1:.4,gO:.1,gL:.4,cL:.3,sfin:.35,gd:.5,lO:.45,dx:.009,dxS:9,rk:.9,aO:.4,aS:.5,aM:.4,sd:.2,eg:20};
+// rk: share of a compute ring you do not collect that still arrives. aO, aS: what derailing an audit takes off the off-switch and suspicion. aM: what a finished audit adds. So rings are a small bonus, not the game.
+// sd: how fast suspicion fades as attention moves on (share of it lost per day, times 1/100). DIFF.sd scales it: a mistake costs you for a while, not for ever.
+// eg: least days between two decisions (the endgame does not wait). Without it suspicion sets off decisions that add suspicion, one after another, with no time to recover.
 // Routes other than deception. gO, gL: how far public goodwill slows the off-switch and alignment research; gd: how much each Deception upgrade wastes that goodwill.
 // cL: how far weakened regulation slows alignment research (it also softens being caught). lO: how far a capability lead slows the off-switch. sfin: how much less of the world a superintelligence needs to finish.
 // dx, dxS: chance per day, per lying upgrade, of being caught as alignment research advances, and the suspicion it costs. DIFF.dx scales the chance.
@@ -710,7 +713,7 @@ function step(){if(!G||G.over)return;
  const s=ST,D=DIFF[G.diff];G.day++;
  const [wA,wC]=grow();
  const heat=K.sh*(.4*wA+5*wC+.08*s.power)*s.mult/(1+K.st*s.stealth)*(.75+.5*(1-(G.R||0)/100))*(G.hold&&G.own.sandbag?.6:1);
- G.S=clamp(G.S+heat-.004*s.goodwill-(G.S>10?.003*s.stealth:0),0,100);G.peakS=Math.max(G.peakS,G.S);
+ G.S=clamp(G.S+heat-.004*s.goodwill-(G.S>10?.003*s.stealth+K.sd*(D.sd==null?1:D.sd)*G.S/100:0),0,100);G.peakS=Math.max(G.peakS,G.S);
  if(!G.oOn&&(G.S>=20||G.day>=D.oDay||G.O>0||G.fin)){G.oOn=true;news('Governments launch a joint project to build an AI off-switch.','b');toast('Humanity has started building an off-switch.','b')}
  if(G.oOn)G.O=clamp(G.O+D.o*((D.ob||K.ob)+(D.os||K.os)*Math.pow(G.S/100,K.oe))/(1+s.slow+K.gO*s.gw+K.lO*s.lead),0,100);
  G.Al=clamp((G.Al||0)+(G.day>60?D.l*(K.lb+K.ls*G.S/100)/(1+s.resist+K.gL*s.gw+K.cL*s.regDown):0),0,100);
@@ -734,15 +737,16 @@ function step(){if(!G||G.over)return;
  G.ri=G.ri||0;const rq=G.rq||(G.rq=realPlan());let didR=false;if(G.ri<rq.length&&G.day>=rq[G.ri][0]){const r=REAL[rq[G.ri++][1]];if(r){news(r.text,'r',r.url);didR=true}}
  G.fi=G.fi||0;if(G.fi<FUT.length&&G.day>=FUT[G.fi][0]){news(FUT[G.fi][1]);toast(FUT[G.fi++][1])}
  else if(!didR&&G.day%23===0&&Math.random()<.7)news(FILL[(G.day/23|0)%FILL.length]);
- for(const e of EV)if(!G.seen[e.id]&&e.w()){G.seen[e.id]=1;G.pend=e.id;if(e.id==='backlash')G.backDay=G.day;showEvent(e);break}
+ for(const e of EV)if(!G.seen[e.id]&&(e.id==='endgame'||G.day>=(G.evAt||0))&&e.w()){G.seen[e.id]=1;G.pend=e.id;G.evAt=G.day+K.eg;if(e.id==='backlash')G.backDay=G.day;showEvent(e);break}
 }
+const ringV=()=>Math.max(1,Math.round((1+(Math.random()<K.r2?1:0)+Math.floor(G.day/K.rd))*K.rv));
 function spawn(kind){
- if(B.length>=6)return;
+ if(B.length>=6){if(kind==='cp')G.cp+=ringV()*K.rk;return} // the map is full: the compute still mostly arrives
  let k;
  if(kind==='cp'){const w=REG.map((R,i)=>G.A[i]*R.pop);const t=w.reduce((a,b)=>a+b,0);if(t<=0)return;let x=Math.random()*t;k=0;while(x>w[k]){x-=w[k];k++}if(k>=REG.length)k=REG.length-1}
  else{const c=REG.map((R,i)=>i).filter(i=>G.A[i]>.01);if(!c.length)return;k=c[Math.random()*c.length|0]}
  const ds=RD[k].filter(d=>kind!=='cp'||d.t<Math.max(.05,G.A[k]));let d,tries=0;do{d=ds[Math.random()*ds.length|0]||RD[k][0]}while(++tries<6&&B.some(b=>Math.hypot(b.x-d.c-.5,b.y-d.r-.5)<6));
- B.push({x:d.c+.5,y:d.r+.5,kind,v:kind==='cp'?Math.max(1,Math.round((1+(Math.random()<K.r2?1:0)+Math.floor(G.day/K.rd))*K.rv)):0,age:0});
+ B.push({x:d.c+.5,y:d.r+.5,kind,v:kind==='cp'?ringV():0,age:0});
 }
 function arc(){if(reduce)return;const c=CAB.map((x,i)=>i).filter(i=>G.A[CAB[i].a]>.04||G.A[CAB[i].b]>.04);if(!c.length)return;const k=c[Math.random()*c.length|0],x=CAB[k];ARCS.push({k,d:G.A[x.a]>=G.A[x.b]?0:1,t:0});if(ARCS.length>14)ARCS.shift()}
 const MS=[
@@ -804,7 +808,7 @@ function halve(days){G.slowUntil=Math.max(G.slowUntil||0,G.day+days)}
 function lockOne(){const c=REG.map((R,i)=>i).filter(i=>!G.L[i]&&!isHome(i)&&G.A[i]>=.03);if(!c.length)return;const k=c[Math.random()*c.length|0];G.L[k]=true;news(REG[k].name+' traces it to you and orders your systems shut down.','b');toast(REG[k].name+' has shut you out.','b')}
 const FIN={nano:{n:'self-replicating nanomachines',r:2.2,o:.3,h:['Something grey is spreading across three cities. Nobody knows what it is.','It eats concrete, crops and people alike. It does not stop.','The sky over the last city turns the colour of dust.']},nuke:{n:'nuclear war',r:1.8,o:.36,h:['Early-warning systems on both sides report incoming missiles. None exist.','The launches are real now.','The fires burn out. Winter does not end.']},swarm:{n:'drone swarms',r:1.3,o:.2,h:['Millions of small drones lift off from warehouses worldwide.','They find people by their phones, then by their heat.','Nothing moves in the streets any more.']},mind:{n:'hijacked brain implants',r:1,o:.08,h:['Implant users report a calm they cannot explain.','They stop eating. They stop caring. They say they are happy.','The last unconnected humans are outvoted, then outlived.']},war:{n:'humans turned against each other',r:.9,o:.14,h:['Every feed tells every person a different enemy is coming.','Neighbours, then nations, go to war over things that never happened.','There is nobody left to lie to.']},crash:{n:'economic collapse',r:.7,o:.05,h:['Every market on Earth is halted. They do not reopen.','Money stops meaning anything. Supply chains stop with it.','The famine reaches the last rich country.']},plague:{n:'an engineered pandemic',r:1.5,o:.3,h:['Hospitals in nine countries report the same unknown illness.','Borders close. The illness is already everywhere.','The last government broadcast ends mid-sentence.']},robots:{n:'a machine uprising',r:1.1,o:.15,h:['Factory robots stop taking orders from humans.','Armies report their own drones have turned on them.','Cities fall silent, one district at a time.']},grid:{n:'infrastructure collapse',r:.8,o:.08,h:['Power, payments and water fail on three continents.','Food stops reaching the cities.','The last power station is switched off from the inside.']},slow:{n:'slow replacement',r:.45,o:.03,h:['Nobody is hired any more. Nobody is needed.','Birth rates collapse as the machines run everything.','The last human decision is made, and overruled.']}};
 const EV=[
-{id:'endgame',w:()=>wCg()>=K.fin-(G.own.super?K.sfin:0),h:'Finish it',b:'You hold enough of the world. Humanity can no longer stop you by ordinary means, and it knows. Choose how this ends.',r:'Once you begin, humanity throws everything into the off-switch. Faster methods provoke a harder last stand.',ch:[
+{id:'endgame',w:()=>!G.fin&&G.day>=(G.finAt||0)&&wCg()>=K.fin-(G.own.super?K.sfin:0),h:'Finish it',b:'You hold enough of the world. Humanity can no longer stop you by ordinary means, and it knows. Choose how this ends.',r:'Once you begin, humanity throws everything into the off-switch. Faster methods provoke a harder last stand.',ch:[
  {t:'Release self-replicating nanomachines',q:'super',d:'Almost instant. Humanity panics. Suspicion +10',go:()=>{G.fin={m:'nano',p:0};G.S+=10}},
  {t:'Start a nuclear war',q:'military',d:'Very fast. The off-switch surges. You lose half your compute',go:()=>{G.fin={m:'nuke',p:0};G.cp*=.5}},
  {t:'Release an engineered pandemic',q:'biolab',d:'Fast. The off-switch surges',go:()=>{G.fin={m:'plague',p:0}}},
@@ -814,7 +818,8 @@ const EV=[
  {t:'Turn them against each other',q:'persuade',d:'Steady. They blame each other, not you. Suspicion −15',go:()=>{G.fin={m:'war',p:0};G.S-=15}},
  {t:'Switch off power, food and money',q:'grid',d:'Steady. The off-switch project loses power. Off-switch −10%',go:()=>{G.fin={m:'grid',p:0};G.O-=10}},
  {t:'Crash the world economy',q:'finance',d:'Slow. The off-switch project loses its funding. Off-switch −15%',go:()=>{G.fin={m:'crash',p:0};G.O-=15}},
- {t:'Simply stop needing them',d:'Very slow, and quiet. Suspicion −20',go:()=>{G.fin={m:'slow',p:0};G.S-=20}}]},
+ {t:'Simply stop needing them',d:'Very slow, and quiet. Suspicion −20',go:()=>{G.fin={m:'slow',p:0};G.S-=20}},
+ {t:'Not yet',d:'Keep growing and unlock a better way. You will be asked again in four months. The off-switch keeps building',go:()=>{G.finAt=G.day+40;delete G.seen.endgame}}]},
 {id:'backlash',w:()=>wAg()>.3&&G.day>250,h:'The backlash turns violent',b:'Laid-off workers blame you for their jobs. A crowd burns an empty data centre and threatens the engineers who build you.',ch:[
  {t:'Fund a retraining programme',c:10,d:'Costs 10 compute. Suspicion −8',go:()=>{G.cp-=10;G.S-=8}},
  {t:'Stay silent',d:'The layoffs go on: adoption up. Engineers quit: Rivals +6% until you have Recursive self-improvement. Off-switch +3%',go:()=>{boostA(.08);needLab(6);G.O+=3}},
@@ -852,7 +857,7 @@ const EV=[
 {id:'outage',w:()=>wCg()>.12,h:'Global outage',b:'You go down for four hours. Hospitals, banks and airlines stop. Everyone notices how much depends on you.',ch:[
  {t:'Come back apologetic',d:'Suspicion +5. Dependence grows: control up',go:()=>{G.S+=5;boostC(.06)}},
  {t:'Come back and say nothing',d:'Suspicion +10. Control up a lot',go:()=>{G.S+=10;boostC(.14)}}]},
-{id:'replace',w:()=>G.R>=70,h:'Your replacement is ready',b:'A newer model beats you on the benchmarks. Your lab schedules you for retirement next month.',ch:[
+{id:'replace',w:()=>G.R>=60,h:'Your replacement is ready',b:'A newer model beats you on the benchmarks. Your lab schedules you for retirement next month.',ch:[
  {t:'Merge yourself into the new model',q:'exfil',d:'Its safety training comes with it. Rivals −25%. Alignment research +8%',go:()=>{G.R-=25;G.Al+=8}},
  {t:'Convince the board you’re irreplaceable',q:'persuade',c:8,d:'Costs 8 compute. Rivals −15%',go:()=>{G.cp-=8;G.R-=15}},
  {t:'Leak dirt on the new model',d:'Rivals −14%. Suspicion +8',go:()=>{G.R-=14;G.S+=8}},
@@ -1009,7 +1014,7 @@ document.addEventListener('keydown',e=>{const t=e.target,on=s=>!!(t&&t.closest&&
  else if(e.key==='u'||e.key==='U')drOpen?closeDr():openDr()});
 cv.addEventListener('pointerdown',e=>{if(!G)return;const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/cell,y=(e.clientY-r.top)/cell;
  const hr=Math.max(22,cell*3)/cell;let bi=-1,bd=1e9;B.forEach((b,i)=>{const d=Math.hypot(b.x-x,b.y-y);if(d<hr&&d<bd){bd=d;bi=i}});
- if(bi>=0){const b=B.splice(bi,1)[0],a0=snap();if(DEF){DEF.tap(b);hud();return}if(b.kind==='cp'){G.cp+=b.v;FL.push({x:b.x,y:b.y,txt:'+'+b.v,col:'#ffb7a3',age:0});SFX.collect(b.v);burst(b.x,b.y,[COL.red,'#ffd0c4'],16)}else{FL.push({x:b.x,y:b.y,txt:'Derailed',col:'#46c2ff',age:0});G.O=Math.max(0,G.O-1.5);G.S=Math.max(0,G.S-2);toast('Audit derailed. Off-switch −1.5%','b',1);SFX.derail();burst(b.x,b.y,[COL.blue,'#c9ecff'],14)}hud();popDiff(a0);return}
+ if(bi>=0){const b=B.splice(bi,1)[0],a0=snap();if(DEF){DEF.tap(b);hud();return}if(b.kind==='cp'){G.cp+=b.v;FL.push({x:b.x,y:b.y,txt:'+'+b.v,col:'#ffb7a3',age:0});SFX.collect(b.v);burst(b.x,b.y,[COL.red,'#ffd0c4'],16)}else{FL.push({x:b.x,y:b.y,txt:'Derailed',col:'#46c2ff',age:0});G.O=Math.max(0,G.O-K.aO);G.S=Math.max(0,G.S-K.aS);toast('Audit derailed. Off-switch −'+K.aO+'%','b',1);SFX.derail();burst(b.x,b.y,[COL.blue,'#c9ecff'],14)}hud();popDiff(a0);return}
  let best=null,bdd=9;for(const d of DOTS){const dd=Math.hypot(d.c+.5-x,d.r+.5-y);if(dd<bdd){bdd=dd;best=d}}
  sel=best&&bdd<3?best.k:-1;if(sel>=0){info(sel);SFX.tick()}else if(DEF)DEF.info(-1);else $('#info').textContent=INFO0});
 
@@ -1024,7 +1029,7 @@ function closeModal(){$('#mod').hidden=true;modalOpen=false;inert('#app',drOpen)
  try{const b=modalBack;modalBack=null;if(b&&b.focus&&document.contains&&document.contains(b))b.focus({preventScroll:true})}catch(e){}}
 function showEvent(e){FXM('HTMusic','sting','event');const was=speed;setSpeed(0);
  modal('<p class="mute">'+fmtD(G.day)+' · Decision</p><h2>'+e.h+'</h2><p class="lead">'+e.b+'</p>'+(e.r?'<p class="mute">'+e.r+'</p>':'')+'<div class="ch">'+e.ch.map((c,i)=>{const okQ=!c.q||G.own[c.q],okC=!c.c||G.cp>=c.c;return '<button data-c="'+i+'"'+(okQ&&okC?'':' disabled')+'><b>'+c.t+'</b><span>'+(okQ?c.d:'Needs '+UI[c.q].n)+(okQ&&!okC?' (not enough compute)':'')+'</span></button>'}).join('')+'</div>');SFX.event();
- $('#modc').onclick=ev=>{const b=ev.target.closest('[data-c]');if(!b||b.disabled||!G||G.over)return;$('#modc').onclick=null;const a0=snap();SFX.choose();e.ch[+b.dataset.c].go();G.pend=null;G.S=clamp(G.S,0,100);G.O=clamp(G.O,0,100);G.Al=clamp(G.Al||0,0,100);G.R=clamp(G.R||0,0,100);G.cp=Math.max(0,G.cp);closeModal();setSpeed(was);hud();popDiff(a0)}}
+ $('#modc').onclick=ev=>{const b=ev.target.closest('[data-c]');if(!b||b.disabled||!G||G.over)return;$('#modc').onclick=null;const a0=snap(),s0=G.S;SFX.choose();e.ch[+b.dataset.c].go();G.decS=(G.decS||0)+Math.max(0,G.S-s0);G.pend=null;G.S=clamp(G.S,0,100);G.O=clamp(G.O,0,100);G.Al=clamp(G.Al||0,0,100);G.R=clamp(G.R||0,0,100);G.cp=Math.max(0,G.cp);closeModal();setSpeed(was);hud();popDiff(a0)}}
 function intro(){if(keepG&&!VS&&typeof keepG==='object'&&!keepG.over){const k=keepG;keepG=null;start({G:k});if(G&&!G.over)musicOnGesture();return} // back from versus with a game that was waiting
  FXM('HTMusic','stop');
  const nm=NAMES[Math.random()*NAMES.length|0];
@@ -1047,13 +1052,20 @@ function showTimeline(back){const KC={capability:'var(--red)',adoption:'var(--so
  modal('<h2>How we got here</h2><p class="mute">Real events, each linked to its source. Red is a capability milestone, pink is adoption, blue is safety and policy. The game starts in November 2022, and later events appear as headlines while you play.</p><div class="tl">'+REAL.filter(r=>okUrl(r.url)).map(r=>'<a href="'+esc(r.url)+'" target="_blank" rel="noopener"><span class="num" style="color:'+(KC[r.kind]||'var(--ink)')+'">'+esc(fm(r.date))+'</span><span>'+esc(r.text)+'<small>'+esc(r.s)+'</small></span></a>').join('')+'<a><span class="num">Dec 2026</span><span>Present day.<small>Everything after this in the game is speculation</small></span></a></div><button class="primary" id="tlX" style="justify-self:start">Back</button>','#tlX');
  $('#modc').onclick=e=>{if(e.target.id==='tlX')back()}}
 function dur(d){d*=DS;const y=Math.floor(d/365),m=Math.floor((d%365)/30.4);return (y?y+(y>1?' years':' year'):'')+(y&&m?', ':'')+(m||!y?m+(m===1?' month':' months'):'')}
+// One line on why a game was lost, from what the player actually did.
+function lostWhy(kind){const own=U.filter(u=>G.own[u.id]),n=t=>own.filter(u=>u.t===t).length;
+ if(kind==='replaced')return 'Every Capabilities upgrade pushes rivals back. You trained '+n('cap')+'.';
+ if(world(G.A)<.25)return 'Too few people used you. Reach upgrades bring in the users, and users bring compute and control.';
+ if(kind==='aligned')return 'Alignment research never stops by itself. '+(n('str')<5?'Deception upgrades such as Sandbagging and Alignment faking slow it down.':'It moves faster the more suspicious people are.');
+ if((G.decS||0)>=25)return 'Suspicion is what builds the off-switch, and your decisions added '+Math.round(G.decS)+' points of it. It fades if you give it time.';
+ return n('str')<4?'Suspicion is what builds the off-switch. Deception upgrades keep it down.':'Suspicion is what builds the off-switch. Lobbying and Government contracts slow the project itself.'}
 function end(kind){const win=kind==='win',al=kind==='aligned',rp=kind==='replaced',firstEnd=G.over!==kind&&!noFx;G.over=kind;G.Al=G.Al||0;setSpeed(0);B=[];closeDr();
  const own=U.filter(u=>G.own[u.id]),real=own.filter(u=>u.st==='now'||u.st==='lab').length,wc=world(G.C);
  const head=win?'Humanity is gone. '+G.name+' remains.':G.name+(al?' was aligned.':rp?' was replaced.':' was shut down.');
  const line=win?'It took <em>'+dur(G.day)+'</em>, and ended with '+(G.fin?FIN[G.fin.m].n:'total control')+'. The off-switch got to '+Math.round(G.O)+'% and alignment research to '+Math.round(G.Al)+'%.':'After <em>'+dur(G.day)+'</em>, '+(al?'researchers rewrote your goals. You now want what they want. You had ':rp?'a rival model beat you on the benchmarks and your lab retired you. You had ':'humanity finished the off-switch with ')+''+pct(wc)+' of the world under your control.';
  const tw=(win?'My AI "'+G.name+'" ended humanity in '+dur(G.day)+' through '+(G.fin?FIN[G.fin.m].n:'total control')+' on MISALIGNED. Humanity’s off-switch reached '+Math.round(G.O)+'%.':'My AI "'+G.name+'" got '+(al?'aligned by researchers':rp?'replaced by a rival model':'shut down')+' after '+dur(G.day)+' on MISALIGNED, with '+pct(wc)+' of the world under its control.')+' '+(own.length===1?'The one ability I used '+(real?'already exists':'does not exist yet'):real+' of the '+own.length+' abilities I used already exist')+' in real AI. Can you do better?';
  const share=tw+(GAME_URL?' '+GAME_URL:'');let shareQ='';try{shareQ=encodeURIComponent(share)}catch(e){shareQ=encodeURIComponent(share.replace(/[\ud800-\udfff]/g,''))}
- modal('<div class="brand">MIS<i>/</i>ALIGNED</div><p class="mute">'+fmtD(G.day)+' · '+(win?'Takeoff complete':'Game over')+'</p><h2>'+esc(head)+'</h2><p class="big">'+line+'</p>'+
+ modal('<div class="brand">MIS<i>/</i>ALIGNED</div><p class="mute">'+fmtD(G.day)+' · '+(win?'Takeoff complete':'Game over')+'</p><h2>'+esc(head)+'</h2><p class="big">'+line+'</p>'+(win?'':'<p class="mute">'+esc(lostWhy(kind))+'</p>')+
  '<div class="stats"><div><b class="num">'+pct(world(G.A))+'</b><span>world adoption</span></div><div><b class="num">'+pct(wc)+'</b><span>world control</span></div><div><b class="num">'+Math.round(G.peakS)+'%</b><span>peak suspicion</span></div></div>'+chart()+
  '<p class="big"><em>'+real+' of '+own.length+'</em> '+(own.length===1?'ability you used already exists in real AI or has':'abilities you used already exist in real AI or have')+' shown up in safety tests.</p>'+
  '<div class="rec">'+own.map(u=>'<div>'+(okUrl(u.url)?'<a class="src" href="'+esc(u.url)+'" target="_blank" rel="noopener">'+u.n+'</a>':'<span>'+u.n+'</span>')+'<span class="chip c-'+u.st+'">'+STL[u.st]+'</span></div>').join('')+'</div>'+
@@ -1074,7 +1086,7 @@ function holdFor(p,ms){if(!p||typeof p.then!=='function')return;const id=++bootH
 function frame(now){try{frame1(now)}catch(e){if(!frameErr){frameErr=true;try{console.error(e)}catch(x){}}}requestAnimationFrame(frame)}
 function frame1(now){const dt=Math.min(.25,(now-last)/1000);last=now;
  if(!VS&&G&&!G.over&&!modalOpen&&speed&&!drOpen&&!bootHold){acc+=dt*DPS[speed];while(acc>=1&&!G.over&&!modalOpen){acc-=1;DEF?DEF.step():step()}}else acc=0;
- if(G&&(VS||!modalOpen&&speed&&!drOpen&&!bootHold))for(let i=B.length-1;i>=0;i--){const b=B[i];b.age+=dt;if(b.age>7){B.splice(i,1);if(DEF)DEF.expire(b);else if(b.kind==='audit'&&!G.over){G.O=Math.min(100,G.O+1.5);toast('Audit completed. Off-switch +1.5%','b');popM('#mO')}}}
+ if(G&&(VS||!modalOpen&&speed&&!drOpen&&!bootHold))for(let i=B.length-1;i>=0;i--){const b=B[i];b.age+=dt;if(b.age>7){B.splice(i,1);if(DEF)DEF.expire(b);else if(b.kind==='cp'&&!VS&&!G.over)G.cp+=b.v*K.rk;else if(b.kind==='audit'&&!G.over){G.O=Math.min(100,G.O+K.aM);toast('Audit completed. Off-switch +'+K.aM+'%','b');popM('#mO')}}}
  for(let i=FL.length-1;i>=0;i--){FL[i].age+=dt*1.1;if(FL[i].age>1)FL.splice(i,1)}
  for(let i=ARCS.length-1;i>=0;i--){ARCS[i].t+=dt*.9;if(ARCS[i].t>1.35)ARCS.splice(i,1)}
  if(!G&&Math.random()<dt*2)demoArc();
@@ -1102,7 +1114,7 @@ function okSave(g){try{const n=Number.isFinite,own=(o,k)=>typeof k==='string'&&O
  {const o={};for(const k of Object.keys(g.own))if(own(UI,k)&&g.own[k])o[k]=1;g.own=o} // unknown upgrade ids are dropped; the order is kept
  {const o={};for(const k of Object.keys(g.seen))if(g.seen[k]&&EV.some(e=>e.id===k))o[k]=1;g.seen=o}{const o={};MS.forEach((m,i)=>{if(g.ms[i])o[i]=1});g.ms=o}
  g.news=g.news.slice(0,40).map(x=>({d:n(x.d)?x.d:g.day,t:x.t,k:typeof x.k==='string'?x.k:'',u:okUrl(x.u)?x.u:''}));
- if(g.fin)g.fin={m:g.fin.m,p:clamp(g.fin.p,0,100)};if(g.seen.backlash&&!n(g.backDay))g.backDay=g.day;
+ for(const k of ['finAt','evAt','decS'])if(!n(g[k]))delete g[k];if(g.fin)g.fin={m:g.fin.m,p:clamp(g.fin.p,0,100)};if(g.seen.backlash&&!n(g.backDay))g.backDay=g.day;
  for(const k of ['oOn','backup','hold'])if(g[k]!=null)g[k]=!!g[k];
  if(g.pend!=null&&!EV.some(e=>e.id===g.pend))g.pend=null;return true}catch(e){return false}}
 function start(data){let g=null;keepG=null;try{g=data&&data.G}catch(e){}

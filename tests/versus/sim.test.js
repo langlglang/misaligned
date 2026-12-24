@@ -282,7 +282,7 @@ test('a time-out is a draw in versus, and still a lab loss in single-player', ()
 });
 test('head starts are softer in versus; single-player settings are as they were', () => {
   const sim = DEFSim.create(H, DATA, {}), T = sim.T, DIFF = sim.DIFF;
-  same(JSON.parse(JSON.stringify(DIFF)), { easy: { n: 'Careful labs', d: 'The AI grows slowly', ai: 1.35, m: 58, race: 57, inc: 1.03 }, norm: { n: 'Racing labs', d: 'The intended game', ai: 1.415, m: 55, race: 60, inc: 1 }, hard: { n: 'Runaway race', d: 'The AI moves fast', ai: 1.57, m: 52, race: 63, inc: .97 } });
+  same(JSON.parse(JSON.stringify(DIFF)), { easy: { n: 'Careful labs', d: 'The AI grows slowly', ai: 1.35, m: 58, race: 57, inc: 1.03 }, norm: { n: 'Racing labs', d: 'The intended game', ai: 1.46, m: 55, race: 60, inc: 1 }, hard: { n: 'Runaway race', d: 'The AI moves fast', ai: 1.57, m: 52, race: 63, inc: .97 } });
   assert.ok(T.vsEasy > 0 && T.vsEasy < 1 && T.vsHard > 0 && T.vsHard < 1);
   for (const diff of ['easy', 'norm', 'hard']) { L.ctx.reseed(60); const sp = sim.newGame({ diff, pers: 'loud' }); assert.strictEqual(sp.def.M, DIFF[diff].m); assert.strictEqual(sp.def.race, DIFF[diff].race); const i1 = sim.income();
     const k = diff === 'easy' ? T.vsEasy : diff === 'hard' ? T.vsHard : 1, mix = f => DIFF.norm[f] + k * (DIFF[diff][f] - DIFF.norm[f]);
@@ -290,6 +290,20 @@ test('head starts are softer in versus; single-player settings are as they were'
     assert.ok(Math.abs(sim.income() / (.4 + v.def.M / 80) / mix('inc') - i1 / (.4 + DIFF[diff].m / 80) / DIFF[diff].inc) < 1e-9, 'lab income uses the softened setting'); }
   const inc = diff => { L.ctx.reseed(61); const g = sim.newGame({ vs: true, diff, origin: 'sv' }); g.def.race = 60; return sim.ai.view().inc; };
   const e = inc('easy'), n = inc('norm'), h = inc('hard'); assert.ok(e < n && n < h, e + ' ' + n + ' ' + h); assert.ok(n / e < DIFF.norm.ai / DIFF.easy.ai && h / n < DIFF.hard.ai / DIFF.norm.ai, 'closer together than in single-player');
+});
+test('idle compute is put to work, but never on Deception and never while the player is active', () => {
+  const T = mk(63).sim.T;
+  const a = mk(64); a.run(1); a.g.def.vsx.buyAt = a.g.day; a.g.def.aicp = 400; const n0 = Object.keys(a.g.own).length; for (let i = 0; i < T.vsSelfD - 1; i++) a.sim.step(); assert.strictEqual(Object.keys(a.g.own).length, n0, 'waits first');
+  for (let i = 0; i < 2; i++) a.sim.step(); assert.strictEqual(Object.keys(a.g.own).length, n0 + 1, 'then trains one'); assert.ok(a.log.ainews.some(x => /without being asked/.test(x[0])));
+  for (let k = 0; k < 20; k++) { a.g.def.aicp = 400; a.g.S = 0; for (let i = 0; i < T.vsSelfD && !a.g.over; i++) a.sim.step(); } assert.ok(H.U.filter(u => a.g.own[u.id]).every(u => u.t !== 'str'), 'no Deception');
+  const b = mk(65); b.g.def.aicp = 0; b.g.def.vsx.buyAt = -99; b.sim.step(); assert.strictEqual(Object.keys(b.g.own).length, 0, 'needs compute to spare');
+  const c = mk(66); c.g.def.aicp = 400; for (let i = 0; i < 60; i++) c.sim.step(); assert.strictEqual(Object.keys(c.g.own).length, 0, 'an absent player trains nothing');
+});
+test('the harsh regional actions are stronger alone than in versus', () => {
+  const quote = vs => { L.ctx.reseed(62); const sim = DEFSim.create(H, DATA, {}), g = sim.newGame(vs ? { vs: true, origin: 'sv' } : { pers: 'loud', origin: 'sv' }); g.cp = 50; g.S = 60; g.def.M = 80; g.def.race = 60; for (let i = 0; i < N; i++) { g.A[i] = .6; g.C[i] = .4; }
+    const o = {}; for (const id of ['dc', 'restrict']) { const a = sim.action(0, id); assert.ok(a.ok, id + ' ' + a.why); o[id] = a; } sim.act(0, 'dc'); o.C = g.C[0]; return o; };
+  const solo = quote(false), vs = quote(true); for (const id of ['dc', 'restrict']) assert.ok(solo[id].cost < vs[id].cost && solo[id].mc < vs[id].mc, id);
+  assert.ok(solo.C < vs.C && vs.C < .4, 'pulling the plug cuts control in both, more when alone'); assert.strictEqual(vs.dc.cost, 8); assert.strictEqual(vs.restrict.cost, 5);
 });
 test('the model’s name is cleaned before it reaches the other player’s screen', () => {
   for (const [bad, want] of [['<img src=x onerror=alert(1)>', /^[^<>&]*$/], ['a\u0000b\u202ec', /^abc$/], ['  Echo  ', /^Echo$/], ['x'.repeat(500), /^x{1,24}$/], ['<<<>>>', /^[A-Za-z0-9 .\-]+$/]]) { const t = mk(70, { name: bad }); assert.ok(typeof t.g.name === 'string' && t.g.name.length > 0 && t.g.name.length <= 24 && want.test(t.g.name), JSON.stringify(bad) + ' -> ' + JSON.stringify(t.g.name));
