@@ -67,6 +67,7 @@ const add = (name, args, judge, what, env) => C.push({ name, args, judge: judge 
 add('fuzz-ai/edge', ['tests/fuzz-ai/edge.js'], std({ mustNot: [/^FAIL .*/m], must: [/^ok\s+E11 /m], note: /E7 checked.*/ }), 'static data + edge cases E1-E11; every line ok');
 add('fuzz-ai/fuzz', ['tests/fuzz-ai/fuzz.js', '1', '1'], std({ must: [/VIOLATIONS \(0 kinds\)/, /not over: 0/], note: /^games: .*/m }), '28 scripted players, invariants after every step (quick: 2 origin x difficulty cells per player)', { HT_FUZZ_CELLS: '2' });
 add('fuzz-ai/methods', ['tests/fuzz-ai/methods.js', '1'], std({ must: [/^games \d+, violations 0$/m], note: /^games .*/m }), 'every extinction method, invariants (quick: 3 cells per method)', { HT_FUZZ_CELLS: '3' });
+add('fuzz-ai/balance-rules', ['tests/fuzz-ai/balance-rules.js'], std({ must: [/^PASS balance-rules/m] }), 'AI-mode rules behind the balance: rings, spaced decisions, Not yet, fading suspicion, rivals');
 add('fuzz-ai/monkey', ['tests/fuzz-ai/monkey.js', '6', '1'], std({ must: [/monkey games: 6,/, /VIOLATIONS \(0 kinds\)/], note: /^monkey games.{0,90}/m }), 'UI monkey through the real frame loop, keys, buttons, drawer, World report (6 games)');
 add('fuzz-ai/repro-speed', ['tests/fuzz-ai/repro-speed.js'], std({ note: /.*expected 1.*/ }), 'Space resumes at the last running speed');
 // --- code review regressions (tests/code-review)

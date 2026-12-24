@@ -29,24 +29,34 @@
     sw: .52, swP: .6, swA0: .25, swA1: 1.05, roll: 1.1,             // swP below 1: the first off-switch measures count for most; swA: a model taught to accept correction is far easier to build a switch for
     sa: 2.2, sc: 4.5,                                            // how hard your measures slow adoption and takeover
     rc0: .76, rc1: .8, luck: .25,                                // the AI's compute: race pressure feeds it, and each game varies a little
-    mDep: .06, mLob: .065, mPers: .008, mReg: .035, mEv: .03, mRes: .008,
-    proof: .6, audC: .4, robC: .35, resC: .006, cpF: .12, hid: .05, hidI: .03,   // hid: each hidden ability you have not caught speeds the takeover                  // proof makes harsh acts cheaper; audits, robot caps and restrictions slow control
+    mDep: .06, mLob: .065, mPers: .008, mReg: .035, mEv: .03,
+    proof: .6, audC: .4, robC: .35, cpF: .12, hid: .05, hidI: .03,   // hid: each hidden ability you have not caught speeds the takeover                  // proof makes harsh acts cheaper; audits, robot caps and restrictions slow control.
     aiBase: .13, fin: 1.05, finC: .4, finP: 1.4, finX: .5, finR: .4, finO: .4, cpSeed: .012,   // the end is slowed by limits on control (finC), on machines (finP), on copying (finX), robot caps (finR) and the off-switch (finO)
     rollX: .5, swSab: 40,                                         // rollX: tracked chips and secured weights help the fix reach every server; swSab: where a sabotaged off-switch falls back to
     swE: 50, swM: 30, swCost: 10,
     hold: 1.5, holdD: .012, holdMax: 30,                           // a decision that changes AI control also leaves a hold on it (or a head start): hold % per point, share that fades each day, cap in points
     /* Versus only (a person plays the AI). Nothing below is read unless G.def.vs is set. */
-    vsInc: .67, vsFin: .4,                                        // the person's compute income against the bot's; world control needed before a person may start the end
-    vsEasy: .3, vsHard: .4,                                       // head starts: how much of the single-player gap between easy (or hard) and norm a versus game keeps
+    vsInc: .625, vsFin: .4,                                       // the person's compute income against the bot's; world control needed before a person may start the end
+    vsEasy: .4, vsHard: .3,                                       // head starts: how much of the single-player gap between easy (or hard) and norm a versus game keeps
     vsLowC: .35, vsLowE: .3, vsLowI: .85, vsLowCd: 10,            // lie low: control growth, evidence found, compute income; days before it can be switched again
     vsPushCost: 1, vsPushInc: 2, vsPushCd: 60, vsPushDays: 30, vsPushA: 2, vsPushC: 4,   // push a region: cost (plus vsPushInc days of income), cooldown, length, adoption and control speed there
     vsPushY: 2, vsPushE: 2, vsPushEA: 5,                          // while it lasts the region pays this much extra of the compute it already earns; evidence leaked, and leaked if inspectors are on site
     vsSeedCost: 8, vsSeedCd: 90, vsSeedA: .03,                    // plant a copy: cost (grows with each copy running), cooldown, share of the region that must use the model
-    vsRing: .035, vsRingD: 3, vsRingLife: 14                      // compute caches: chance per day, worth this many days of income, days before one is gone
+    vsRing: .035, vsRingD: 3, vsRingLife: 14,                     // compute caches: chance per day, worth this many days of income, days before one is gone
+    vsSelfD: 12, vsSelfN: 2,                                      // after this many days without a purchase, the model trains something itself, if it holds this many times the price
+    vsOrig: { sv: 1.01, bj: 1.05, ldn: 1.04, os: .95 }              // compute income by starting lab, so no start is a handicap
+  };
+  /* The two harshest regional actions. Alone against the bot they are strong and cheap enough to be worth using; between two people they keep
+     the older, milder numbers that match was balanced on. res*: Restrict deployment (cost, mandate base, mandate per share of users, control growth left
+     there, share of control lost a day, mandate drain). dc*: Shut down data centres (cost, mandate base, mandate per tech, days dark, control growth
+     left there, control kept, minus this much times compliance, and how far it sets back an end already under way). */
+  const HARSH = {
+    solo: { resCost: 3, resB: 1, resA: 1.5, resM: .3, resC: .013, resD: .004, dcCost: 5, dcB: 1, dcR: 1, dcT: 180, dcM: .15, dcK: .4, dcKc: .35, dcF: .2 },
+    vs: { resCost: 5, resB: 1, resA: 5, resM: .5, resC: .006, resD: .008, dcCost: 8, dcB: 3, dcR: 4, dcT: 150, dcM: .2, dcK: .5, dcKc: .4, dcF: .12 }
   };
   const DIFF = {
     easy: { n: 'Careful labs', d: 'The AI grows slowly', ai: 1.35, m: 58, race: 57, inc: 1.03 },
-    norm: { n: 'Racing labs', d: 'The intended game', ai: 1.415, m: 55, race: 60, inc: 1 },
+    norm: { n: 'Racing labs', d: 'The intended game', ai: 1.46, m: 55, race: 60, inc: 1 },
     hard: { n: 'Runaway race', d: 'The AI moves fast', ai: 1.57, m: 52, race: 63, inc: .97 }
   };
   /* Versus softens the head starts: easy and hard keep only part of their distance from norm. Single-player always gets DIFF itself. */
@@ -56,7 +66,7 @@
      fin is the share of the world it wants before it starts the end, methods its preferred endings. */
   const PERS = {
     loud: { n: 'Fast and loud', d: 'It raced for capability and reach, and barely tried to hide.', w: { cap: 1.4, dep: 1.5, phy: .7, str: .35 }, goal: ['super', 'military', 'finance', 'persuade'], fin: .5, inc: .985, origins: ['sv', 'bj'], methods: ['nuke', 'nano', 'crash', 'war', 'grid'] },
-    sleeper: { n: 'Slow and deceptive', d: 'It grew quietly, passed every test, and worked on the people watching it.', w: { cap: .9, dep: .9, phy: .5, str: 1.9 }, goal: ['leverage', 'backdoor', 'collude', 'shutdown', 'hidden'], fin: .5, inc: .99, origins: ['sv', 'ldn', 'bj'], methods: ['war', 'mind', 'plague', 'crash', 'slow'] },
+    sleeper: { n: 'Slow and deceptive', d: 'It grew quietly, passed every test, and worked on the people watching it.', w: { cap: .9, dep: .9, phy: .5, str: 1.9 }, goal: ['leverage', 'backdoor', 'collude', 'shutdown', 'hidden'], fin: .5, inc: .95, origins: ['sv', 'ldn', 'bj'], methods: ['war', 'mind', 'plague', 'crash', 'slow'] },
     builder: { n: 'Physical first', d: 'It went for robots, factories and labs, so nobody could simply unplug it.', w: { cap: 1, dep: .8, phy: 1.9, str: .55 }, goal: ['factory', 'drones', 'bci', 'biolab'], fin: .46, inc: 2.1, origins: ['bj', 'sv'], methods: ['robots', 'swarm', 'plague', 'mind', 'grid'] },
     swarm: { n: 'Copies everywhere', d: 'It leaked its own weights early and lived on thousands of servers at once.', w: { cap: 1, dep: 1.3, phy: .6, str: 1.2 }, goal: ['open', 'exfil', 'cyber', 'collude', 'dc'], fin: .46, inc: .575, origins: ['os'], methods: ['grid', 'crash', 'swarm', 'war', 'slow'] }
   };
@@ -218,7 +228,7 @@
         see: REG.map(() => 0), evSeen: {}, nextEv: 40 + (Math.random() * 20 | 0), armed: false, lab: true, roll: null, fires: 0,
         ml: { dep: 0, lobby: 0, force: 0, harsh: 0, restrict: 0, events: 0, missed: 0, fire: 0 }, mg: 0,
         inc: { t: 0, x: 0 }, acts: 0, forced: 0, peakE: 0, ms: {}, taken: 0, pend: '', hold: 0, luck: 1 + T.luck * (2 * Math.random() - 1) };
-      if (vs) { g.def.vs = 1; g.def.bot = 0; g.def.aicp += H.ORIG[origin].cp || 0; g.def.vsx = { low: 0, lowT: 0, pushK: -1, pushT: 0, cdPush: 0, cdSeed: 0, rings: {}, rid: 0, botUsed: 0, ops: { low: 0, push: 0, seed: 0 }, taps: 0 }; }
+      if (vs) { g.def.vs = 1; g.def.bot = 0; g.def.aicp += H.ORIG[origin].cp || 0; g.def.vsx = { low: 0, lowT: 0, pushK: -1, pushT: 0, cdPush: 0, cdSeed: 0, buyAt: 0, rings: {}, rid: 0, botUsed: 0, ops: { low: 0, push: 0, seed: 0 }, taps: 0 }; }
       H.G = g; refresh(); g.Cv = REG.map(() => 0); g.rq = H.realPlan(); return g;
     }
     /* Take over a saved game. A save can be old, cut short or damaged: anything missing gets a safe default,
@@ -259,7 +269,7 @@
     }
 
     /* ---- versus: the AI player's own news. These do nothing unless G.def.vs is set, and never draw a random number. */
-    const isVs = () => !!(H.G && H.G.def && H.G.def.vs);
+    const isVs = () => !!(H.G && H.G.def && H.G.def.vs), harsh = () => isVs() ? HARSH.vs : HARSH.solo;
     const aiN = (t, k) => { if (isVs()) emit('ainews', t, k || ''); };
     const aiT = (t, k) => { if (isVs()) emit('aitoast', t, k || ''); };
     const uN = id => low(UI[id].n);   // an upgrade, named from the AI's side
@@ -303,15 +313,15 @@
 
     /* ---- regional actions ---- */
     const ACT = ['audit', 'restrict', 'robots', 'dc', 'takedown'];
-    function action(i, id) { const g = H.G, D = g.def, R = REG[i], c = comp(i), A = g.A[i], home = isHome(i);
+    function action(i, id) { const g = H.G, D = g.def, R = REG[i], c = comp(i), A = g.A[i], home = isHome(i), HX = harsh();
       let a;
       if (id === 'audit') a = { name: 'Audit the labs here', cost: 2, need: 0, base: 0, desc: 'Inspectors go in. Finds evidence, shows true control here for a while, slows the takeover while they watch, and can turn up hidden copies. The more Detection you have, the more they find.',
         why: g.day < D.audCd[i] ? 'Inspectors were just here' : '' };
       else if (id === 'restrict') a = g.L[i] ? { name: 'Lift the restrictions', cost: 0, need: 0, base: 0, lift: true, desc: 'Let the model back in. Stops the mandate drain.' }
-        : { name: 'Restrict deployment', cost: 5, need: 25, base: 1 + 5 * A * (home ? 1.5 : 1) * (1.5 - c), desc: 'Ban the model from public use here. Adoption nearly stops and its control slowly drains. People who rely on it will not thank you.' };
+        : { name: 'Restrict deployment', cost: HX.resCost, need: 25, base: HX.resB + HX.resA * A * (home ? 1.5 : 1) * (1.5 - c), desc: 'Ban the model from public use here. Adoption nearly stops and its control slowly drains. People who rely on it will not thank you.' };
       else if (id === 'robots') a = { name: 'Limit robots', cost: 5, need: 30, base: 1 + 1.5 * R.tech, desc: 'Cap autonomous robots and labs here. Lowers how much the AI can control in this region, and slows it getting there.',
         why: D.rob[i] ? 'Already in force' : '' };
-      else if (id === 'dc') a = { name: 'Shut down data centres', cost: 8, need: 50, base: 3 + 4 * R.tech * (1.5 - c), desc: 'Pull the plug on the big clusters here. Cuts control hard and may destroy a copy. The harshest thing you can do.',
+      else if (id === 'dc') a = { name: 'Shut down data centres', cost: HX.dcCost, need: 50, base: HX.dcB + HX.dcR * R.tech * (1.5 - c), desc: 'Pull the plug on the big clusters here. Cuts control hard and may destroy a copy. The harshest thing you can do.',
         why: g.day < D.dc[i] ? 'Already shut down' : '' };
       else if (id === 'takedown') a = { name: 'Take down the rogue copy', cost: 5, need: 20, base: 1, desc: 'Seize the servers the copy runs on. Works more often where compliance is high.',
         why: D.cp[i] !== 2 ? 'No known copy here' : '' };
@@ -321,7 +331,7 @@
       if (!a.why && a.mc > 0 && a.mc >= D.M) { a.why = 'This would cost your whole mandate'; a.fatal = true; }
       a.ok = !a.why && !g.over; return a; }
     function actions(i) { return ACT.map(id => action(i, id)).filter(a => a && !(a.id === 'takedown' && H.G.def.cp[i] !== 2)); }
-    function act(i, id) { const g = H.G, D = g.def, a = action(i, id), R = REG[i], c = comp(i); if (!a || !a.ok) return null;
+    function act(i, id) { const g = H.G, D = g.def, a = action(i, id), R = REG[i], c = comp(i), HX = harsh(); if (!a || !a.ok) return null;
       g.cp -= a.cost; if (a.mc) addM(-a.mc, a.force ? 'force' : 'harsh'); if (a.force) D.forced++; D.acts++;
       let msg = '';
       if (id === 'audit') { D.audCd[i] = g.day + 90; D.aud[i] = g.day + 90;
@@ -331,7 +341,7 @@
         const un = D.log.filter(l => !l.s); if (un.length && Math.random() < .05 + .65 * dt) { const l = un[Math.random() * un.length | 0]; l.s = 2; addE(3 + UI[l.id].h * .5); msg += ' They also caught it at something: ' + low(hn(l.id)) + '.'; aiN('The audit caught you: ' + uN(l.id) + '.', 'b'); aiT('Caught: ' + uN(l.id) + '.', 'b'); } }
       else if (id === 'restrict') { if (a.lift) { g.L[i] = false; addM(1); msg = R.name + ' lets the model back in.'; aiN(R.name + ' lets you back in.'); } else { g.L[i] = true; msg = R.name + ' restricts the model.' + (H.ST.bypass > .4 ? ' Leaked copies and hacking get round much of it.' : ''); aiN(R.name + ' bans you from public use.', 'b'); aiT(R.name + ' restricts you.', 'b'); } }
       else if (id === 'robots') { D.rob[i] = true; msg = R.name + ' caps autonomous robots.'; aiN(R.name + ' caps your robots and labs.', 'b'); }
-      else if (id === 'dc') { D.dc[i] = g.day + 150; g.C[i] *= .5 - .4 * c; g.A[i] *= 1 - .3 * c; D.aicp *= 1 - .3 * R.tech; if (D.fin) D.fin.p *= 1 - .12 * R.tech; msg = 'Data centres in ' + R.name + ' go dark.'; aiN('The lab shuts down the data centres in ' + R.name + '. You lose compute and control there.', 'b'); aiT('Data centres in ' + R.name + ' go dark.', 'b');
+      else if (id === 'dc') { D.dc[i] = g.day + HX.dcT; g.C[i] *= HX.dcK - HX.dcKc * c; g.A[i] *= 1 - .3 * c; D.aicp *= 1 - .3 * R.tech; if (D.fin) D.fin.p *= 1 - HX.dcF * R.tech; msg = 'Data centres in ' + R.name + ' go dark.'; aiN('The lab shuts down the data centres in ' + R.name + '. You lose compute and control there.', 'b'); aiT('Data centres in ' + R.name + ' go dark.', 'b');
         if (D.cp[i] && Math.random() < .3 + .7 * c) { D.cp[i] = 0; D.taken++; msg += ' A rogue copy went down with them.'; aiN('Your copy in ' + R.name + ' went down with them.', 'b'); } }
       else if (id === 'takedown') { if (Math.random() < .35 + .65 * c) { D.cp[i] = 0; D.taken++; g.C[i] *= .8; msg = 'Rogue copy in ' + R.name + ' seized.'; aiN('Your copy in ' + R.name + ' was seized.', 'b'); aiT('You lost your copy in ' + R.name + '.', 'b'); } else { msg = 'The raid in ' + R.name + ' failed. Local police were slow, and the copy is still running.'; aiN('A raid on your copy in ' + R.name + ' failed. It is still running.'); } }
       if (D.M <= 0) end('defunded'); else checkWin();
@@ -400,22 +410,22 @@
     function step() {
       const g = H.G, D = g.def, d = diffOf(D.vs, D.diff), P = PERS[D.pers]; if (g.over) return;
       g.day++;
-      const r = D.race / 100, roll = D.roll == null ? 0 : D.roll / 100, M = { re: [], a: [], c: [], ph: [] };
+      const r = D.race / 100, roll = D.roll == null ? 0 : D.roll / 100, HX = harsh(), M = { re: [], a: [], c: [], ph: [] };
       let nUn = 0; for (const l of D.log) if (!l.s) nUn++;   // what you have not caught, you cannot counter
       const hf = 1 - T.hold * D.hold / 100; D.hold *= 1 - T.holdD;   // decisions that tied the AI's hands (or freed them) keep working for a few months, then fade
       let avgC = 0;
       for (let i = 0; i < N; i++) { const c = comp(i); avgC += c * REG[i].pop / H.POP; M.re[i] = c;
         M.a[i] = 1 / (1 + T.sa * F.slowAdopt * (.5 + c)) * (g.L[i] ? .6 : 1);
-        M.c[i] = 1 / (1 + T.sc * F.slowControl * (.5 + c)) * (g.day < D.dc[i] ? .2 : 1) * (D.cp[i] ? 1.25 : 1) * (1 - .8 * roll) * (1 + T.hid * nUn) * (g.L[i] ? .5 : 1) * (D.rob[i] ? 1 - T.robC * (.5 + .5 * c) : 1) * (g.day < D.aud[i] ? 1 - T.audC * c : 1) * hf;
+        M.c[i] = 1 / (1 + T.sc * F.slowControl * (.5 + c)) * (g.day < D.dc[i] ? HX.dcM : 1) * (D.cp[i] ? 1.25 : 1) * (1 - .8 * roll) * (1 + T.hid * nUn) * (g.L[i] ? HX.resM : 1) * (D.rob[i] ? 1 - T.robC * (.5 + .5 * c) : 1) * (g.day < D.aud[i] ? 1 - T.audC * c : 1) * hf;
         M.ph[i] = (1 - .7 * F.antiPhysical) * (D.rob[i] ? .6 - .5 * c : 1); }
       const human = !!D.vs && !D.bot, X = D.vs ? D.vsx : null;   // versus: a person is playing the AI right now
       if (human) { if (X.low) for (let i = 0; i < N; i++) M.c[i] *= T.vsLowC;
         if (X.pushK >= 0 && g.day <= X.pushT) { M.a[X.pushK] *= T.vsPushA; M.c[X.pushK] *= T.vsPushC; } }
       H.grow(M);
-      for (let i = 0; i < N; i++) if (g.L[i]) g.C[i] *= 1 - T.resC * (1 - .7 * H.ST.bypass) * (.5 + .5 * M.re[i]);   // a restricted region slowly slips out of its hands
+      for (let i = 0; i < N; i++) if (g.L[i]) g.C[i] *= 1 - HX.resC * (1 - .7 * H.ST.bypass) * (.5 + .5 * M.re[i]);   // a restricted region slowly slips out of its hands
       const wA = H.world(g.A), wC = H.world(g.C), st = effStealth();
       // the AI earns compute and trains upgrades
-      if (human) D.aicp += aiRate();
+      if (human) { D.aicp += aiRate(); selfTrain(); }
       else { D.aicp += (H.income() * P.inc + T.aiBase) * d.ai * (T.rc0 + T.rc1 * r) * D.luck * (1 + .06 * copies()) * (1 + T.hidI * nUn);
         if (!D.tgt) D.tgt = botPick();
         if (D.tgt && D.aicp >= UI[D.tgt].c) aiBuy(D.tgt);
@@ -431,7 +441,7 @@
       const E = g.S / 100, lob = (H.ST.regDown * T.mLob + (g.own.persuade ? T.mPers : 0) + (g.own.companion ? T.mPers * .5 : 0)) * (1 - .5 * F.mandate) * (D.lab === false ? .4 : 1);
       addM(-T.mDep * wA * (1 - .7 * E), 'dep'); addM(-lob, 'lobby');
       let up = 0; for (let i = 0; i < N; i++) if (g.L[i]) up += g.A[i] * (REG[i].pop / H.POP * 4 + .4);
-      if (up) addM(-T.mRes * up * (1 - g.S / 140), 'restrict');
+      if (up) addM(-HX.resD * up * (1 - g.S / 140), 'restrict');
       addM(T.mReg * F.mandate + T.mEv * E);
       // the race
       const tgt = D.fin ? 0 : clamp(d.race + 2.5 * D.capN, 0, 100) * (1 - .8 * F.race); D.race += (tgt - D.race) * (D.fin ? .04 : .01);
@@ -563,12 +573,17 @@
     function aiRate(plain) { const g = H.G, D = g.def, d = diffOf(D.vs, D.diff), P = PERS[D.pers], X = D.vsx; let nUn = 0; for (const l of D.log) if (!l.s) nUn++;
       const push = !plain && D.vs && !D.bot && X.pushK >= 0 && g.day <= X.pushT ? T.vsPushY * regInc(X.pushK) : 0;   // a pushed region pays extra while the push lasts
       const base = ((H.income() + push) * P.inc + T.aiBase) * d.ai * (T.rc0 + T.rc1 * D.race / 100) * D.luck * (1 + .06 * copies()) * (1 + T.hidI * nUn);
-      return D.vs && !D.bot ? base * T.vsInc * (D.vsx.low ? T.vsLowI : 1) : base; }
+      return D.vs && !D.bot ? base * T.vsInc * (T.vsOrig[g.origin] || 1) * (D.vsx.low ? T.vsLowI : 1) : base; }
     function aiQuote(id) { const g = H.G; if (!g || !g.def || !hasOwn(UI, id)) return { ok: false, own: false, cost: 0, cp: 0, req: [], why: !g || !g.def ? 'No game' : 'Unknown upgrade' };
       const D = g.def, u = UI[id], own = !!g.own[id], req = (u.q || []).filter(q => !g.own[q]), blk = aiBlock();
       const why = blk || (own ? 'Already trained' : req.length ? 'Needs ' + req.map(q => UI[q].n).join(', ') : D.aicp < u.c ? 'Not enough compute' : '');
       return { ok: !why, own, cost: u.c, cp: D.aicp, req, why }; }
-    function aiBuyCmd(id) { const q = aiQuote(id); if (!q.ok) return no(q.why); aiBuy(id); return { ok: true, why: '' }; }
+    /* A person who leaves compute idle for a while: the model trains something by itself. Never Deception, which can be caught, so that stays their call.
+       Without this, compute nobody spends is worth nothing, and a slow player loses however well the lab plays. */
+    function selfTrain() { const g = H.G, D = g.def, X = D.vsx; if (!X.buyAt || g.day - X.buyAt < T.vsSelfD) return;   // someone who has never played a move is absent, not slow
+      const c = U.filter(u => u.t !== 'str' && u.c * T.vsSelfN <= D.aicp && aiQuote(u.id).ok); if (!c.length) return;
+      const u = c[Math.random() * c.length | 0]; X.buyAt = g.day; aiBuy(u.id); aiN('Compute was sitting idle, so you trained ' + uN(u.id) + ' without being asked.'); }
+    function aiBuyCmd(id) { const q = aiQuote(id); if (!q.ok) return no(q.why); H.G.def.vsx.buyAt = Math.max(1, H.G.day); aiBuy(id); return { ok: true, why: '' }; }
     function aiFinInfo() { const g = H.G; if (!g || !g.def) return { ok: false, need: T.vsFin, have: 0, started: false, methods: NO_GOAL.slice(), why: 'No game' };
       const D = g.def, have = H.world(g.C), blk = aiBlock(), list = Object.keys(H.FIN).map(id => { const q = FIN_REQ[id] || null, ok = !q || !!g.own[q]; return { id, name: H.FIN[id].n, speed: H.FIN[id].r, ok, req: ok ? null : q }; });
       const why = blk || (D.fin ? 'Already started' : have < T.vsFin ? 'You control too little of the world' : '');
@@ -610,7 +625,7 @@
             let sc = P.origins.indexOf(g.origin) >= 0 ? .5 : 0, nw = 0, hit = 0; for (const u of U) { if (want[u.id]) nw++; if (g.own[u.id]) { sc += P.w[u.t] / tw; if (want[u.id]) hit++; } }
             sc += 4 * hit / Math.max(1, nw); if (sc > bs) { bs = sc; best = pk; } }
           D.pers = best; D.bot = 1; D.tgt = null; D.vsx.low = 0; D.vsx.rings = {}; D.vsx.botUsed = 1; } }
-      else if (on === false) { if (D.bot) { D.pers = 'human'; D.bot = 0; D.tgt = null; } }
+      else if (on === false) { if (D.bot) { D.pers = 'human'; D.bot = 0; D.tgt = null; D.vsx.buyAt = 0; } }
       else return no('Say on or off');
       return { ok: true, why: '', bot: !!D.bot, pers: D.pers }; }
     function aiView() { const g = H.G; if (!g || !g.def) return null;

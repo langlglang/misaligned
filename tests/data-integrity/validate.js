@@ -84,7 +84,7 @@ for (const e of EV) {
 }
 // ---- FIN / endgame
 const eg = EV.find(e => e.id === 'endgame');
-{ const used = eg.ch.map(c => (c.go.toString().match(/m:'(\w+)'/) || [])[1]); for (const k of used) if (!FIN[k]) P('ERR', 'FIN', `endgame choice uses unknown FIN ${k}`); for (const k in FIN) if (!used.includes(k)) P('ERR', 'FIN', `FIN.${k} has no endgame choice`);
+{ const used = eg.ch.map(c => (c.go.toString().match(/m:'(\w+)'/) || [])[1]).filter(Boolean);   // "Not yet" starts no ending for (const k of used) if (!FIN[k]) P('ERR', 'FIN', `endgame choice uses unknown FIN ${k}`); for (const k in FIN) if (!used.includes(k)) P('ERR', 'FIN', `FIN.${k} has no endgame choice`);
   for (const k in FIN) { const F = FIN[k]; if (empty(F.n) || !(F.r > 0) || !(F.o >= 0) || !Array.isArray(F.h) || F.h.length !== 3 || F.h.some(empty)) P('ERR', 'FIN', `${k} malformed`); }
   eg.ch.forEach(c => { const k = (c.go.toString().match(/m:'(\w+)'/) || [])[1]; const rq = S.FIN_REQ ? S.FIN_REQ[k] : undefined; if (S.FIN_REQ && (rq || null) !== (c.q || null)) P('ERR', 'FIN', `mode mismatch: AI mode ${k} needs ${c.q}, sim FIN_REQ says ${rq}`); }); }
 // ---- FUT
